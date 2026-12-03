@@ -162,6 +162,8 @@ export const api = {
     post<ProjectDetail>(`/admin/parts/${partId}/stages`, { stages }),
   updateStage: (stageId: number, assigneeId: number | null, dueDate: string | null) =>
     put<ProjectDetail>(`/admin/stages/${stageId}`, { assigneeId, dueDate }),
+  deleteProject: (id: number) => del<void>(`/admin/projects/${id}`),
+  deletePart: (id: number) => del<ProjectDetail>(`/admin/parts/${id}`),
   deleteStage: (stageId: number) => del<ProjectDetail>(`/admin/stages/${stageId}`),
   updateOutsourcing: (stageId: number, o: OutsourceInput) =>
     put<ProjectDetail>(`/admin/stages/${stageId}/outsourcing`, o),

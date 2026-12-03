@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../../api'
 import { ErrorNote, StatusBadge, errorText, formatDate, formatDateTime, formatMoney } from '../../components'
 import { SHAPE_LABEL, previewPerPieceKg, sizeText } from '../../weight'
@@ -7,6 +7,7 @@ import type { MachineHourTotals, Customer, Material, OutsourceInput, Part, Proje
 
 export default function ProjectDetailPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const projectId = Number(id)
   const [project, setProject] = useState<ProjectDetail | null>(null)
   const [masters, setMasters] = useState<StageMaster[]>([])
@@ -44,6 +45,12 @@ export default function ProjectDetailPage() {
       <p className="crumbs"><Link to="/admin/projects">← Projects</Link></p>
       <h1>{project.drawingNo}</h1>
       <p className="muted">{project.name}</p>
+      <p>
+        <button className="link danger" onClick={async () => {
+          if (!window.confirm(`Delete project ${project.drawingNo} and ALL its parts, stages, rejections, machine-hour entries and raw material purchases? This cannot be undone.`)) return
+          try { await api.deleteProject(project.id); navigate('/admin/projects') } catch (e) { setError(errorText(e)) }
+        }}>Delete project</button>
+      </p>
       <CustomerLine project={project} customers={customers} apply={apply} />
       <MachineHourSummary projectId={project.id} />
       {project.rawMaterialCost > 0 && (
@@ -116,7 +123,12 @@ function PartCard({ part, masters, users, suppliers, materials, apply, onStagesA
           <h2>{part.drawingNo}</h2>
           <span className="muted">{part.name} · qty {part.quantity}</span>
         </div>
-        {!building && <button onClick={() => setBuilding(true)}>+ Add stages</button>}
+        <div>
+          {!building && <button onClick={() => setBuilding(true)}>+ Add stages</button>}{' '}
+          <button className="link danger" onClick={() => {
+            if (window.confirm(`Delete part ${part.drawingNo} and all its stages, rejections, machine-hour entries and raw material purchases? This cannot be undone.`)) apply(() => api.deletePart(part.id)).catch(() => {})
+          }}>Delete part</button>
+        </div>
       </div>
 
       <RawMaterialSection part={part} materials={materials} apply={apply} />

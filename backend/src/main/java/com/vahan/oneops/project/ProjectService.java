@@ -25,6 +25,8 @@ import com.vahan.oneops.project.ProjectDtos.UpdateStage;
 import com.vahan.oneops.supplier.Supplier;
 import com.vahan.oneops.supplier.SupplierRepository;
 import com.vahan.oneops.user.UserDirectory;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,11 +55,12 @@ public class ProjectService {
     private final MaterialRepository materials;
     private final CustomerRepository customers;
     private final RejectionRepository rejections;
+    private final NamedParameterJdbcTemplate jdbc;
 
     public ProjectService(ProjectRepository projects, ChildPartRepository parts, PartStageRepository stages,
                           StageMasterRepository masters, UserDirectory users, SupplierRepository suppliers,
                           MaterialRepository materials, CustomerRepository customers,
-                          RejectionRepository rejections) {
+                          RejectionRepository rejections, NamedParameterJdbcTemplate jdbc) {
         this.projects = projects;
         this.parts = parts;
         this.stages = stages;
@@ -67,6 +70,7 @@ public class ProjectService {
         this.materials = materials;
         this.customers = customers;
         this.rejections = rejections;
+        this.jdbc = jdbc;
     }
 
     // ---------- reading ----------
@@ -402,6 +406,41 @@ public class ProjectService {
         if (assigneeId != null && !users.isActive(assigneeId)) {
             throw new BadRequestException("The person must be an active user");
         }
+    }
+
+    /**
+     * Deletes a project with everything that hangs off it: its parts, their stages, rejections, machine-hour entries
+     * and raw material purchases. Tools that were recorded as broken on it simply lose that link.
+     */
+    @Transactional
+    public void deleteProject(Long projectId) {
+        findProject(projectId);
+        MapSqlParameterSource p = new MapSqlParameterSource("id", projectId);
+        String partIds = "select id from child_part where project_id = :id";
+        deleteParts(partIds, p);
+        jdbc.update("delete from machine_hour_entry where project_id = :id", p);
+        jdbc.update("update tool_item set broken_project_id = null where broken_project_id = :id", p);
+        jdbc.update("delete from project where id = :id", p);
+    }
+
+    /** Deletes one child part with its stages, rejections, machine-hour entries and purchases; returns the refreshed project. */
+    @Transactional
+    public ProjectDetailDto deletePart(Long partId) {
+        Long projectId = findPart(partId).getProject().getId();
+        MapSqlParameterSource p = new MapSqlParameterSource("id", partId);
+        deleteParts("select id from child_part where id = :id", p);
+        return get(projectId);
+    }
+
+    /** idSelect picks the parts to remove; everything that points at them goes first, because of the foreign keys. */
+    private void deleteParts(String idSelect, MapSqlParameterSource p) {
+        jdbc.update("delete from rejection where part_stage_id in (select id from part_stage where child_part_id in ("
+                + idSelect + "))", p);
+        jdbc.update("delete from part_stage where child_part_id in (" + idSelect + ")", p);
+        jdbc.update("delete from machine_hour_entry where child_part_id in (" + idSelect + ")", p);
+        jdbc.update("delete from rm_purchase where child_part_id in (" + idSelect + ")", p);
+        jdbc.update("update tool_item set broken_part_id = null where broken_part_id in (" + idSelect + ")", p);
+        jdbc.update("delete from child_part where id in (" + idSelect + ")", p);
     }
 
     private Project findProject(Long id) {
