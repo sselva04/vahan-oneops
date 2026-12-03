@@ -67,6 +67,17 @@ public class AdminProjectController {
         return projects.setCustomer(id, request.customerId());
     }
 
+    @DeleteMapping("/projects/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteProject(@PathVariable Long id) {
+        projects.deleteProject(id);
+    }
+
+    @DeleteMapping("/parts/{id}")
+    public ProjectDetailDto deletePart(@PathVariable Long id) {
+        return projects.deletePart(id);
+    }
+
     @PostMapping("/projects/{id}/parts")
     @ResponseStatus(HttpStatus.CREATED)
     public ProjectDetailDto addPart(@PathVariable Long id, @Valid @RequestBody AddPart request) {
