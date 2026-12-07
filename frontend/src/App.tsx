@@ -16,6 +16,7 @@ import Reports from './pages/admin/Reports'
 import ImportData from './pages/admin/ImportData'
 import Suppliers from './pages/admin/Suppliers'
 import ProjectDetailPage from './pages/admin/ProjectDetail'
+import RmOrder from './pages/admin/RmOrder'
 import type { ReactNode } from 'react'
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -43,6 +44,7 @@ export default function App() {
         <Route path="/my-work" element={<MyWork />} />
         <Route path="/password" element={<ChangePassword />} />
         <Route path="/admin/projects" element={<RequireAdmin><Projects /></RequireAdmin>} />
+        <Route path="/admin/projects/:id/rm-order" element={<RequireAdmin><RmOrder /></RequireAdmin>} />
         <Route path="/admin/projects/:id" element={<RequireAdmin><ProjectDetailPage /></RequireAdmin>} />
         <Route path="/admin/suppliers" element={<RequireAdmin><Suppliers /></RequireAdmin>} />
         <Route path="/admin/materials" element={<RequireAdmin><Materials /></RequireAdmin>} />

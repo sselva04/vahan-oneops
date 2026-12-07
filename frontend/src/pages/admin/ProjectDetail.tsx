@@ -45,6 +45,9 @@ export default function ProjectDetailPage() {
       <p className="crumbs"><Link to="/admin/projects">← Projects</Link></p>
       <h1>{project.drawingNo}</h1>
       <p className="muted">{project.name}</p>
+      <p className="muted">Order no. <strong>{project.orderNumber ?? '—'}</strong></p>
+      <PoLine project={project} apply={apply} />
+      <p><Link to={`/admin/projects/${project.id}/rm-order`}>RM order (PDF)</Link></p>
       <p>
         <button className="link danger" onClick={async () => {
           if (!window.confirm(`Delete project ${project.drawingNo} and ALL its parts, stages, rejections, machine-hour entries and raw material purchases? This cannot be undone.`)) return
@@ -114,6 +117,7 @@ function PartCard({ part, masters, users, suppliers, materials, apply, onStagesA
   const [building, setBuilding] = useState(false)
   const [outsourcing, setOutsourcing] = useState<number | null>(null)   // id of the stage whose supplier form is open
   const [rejecting, setRejecting] = useState<number | null>(null)       // id of the stage whose rejections are open
+  const [editingStage, setEditingStage] = useState<number | null>(null)  // id of the stage whose name and status are being corrected
   const stages = [...part.stages].sort((a, b) => a.sequenceNo - b.sequenceNo)
 
   return (
@@ -146,7 +150,7 @@ function PartCard({ part, masters, users, suppliers, materials, apply, onStagesA
                 <Fragment key={s.id}>
                 <tr>
                   <td>{s.sequenceNo}</td>
-                  <td>{s.stageName}</td>
+                  <td>{s.stageName}{' '}<button className="link" onClick={() => setEditingStage(editingStage === s.id ? null : s.id)}>Edit</button></td>
                   <td>
                     <select value={s.assigneeId ?? ''}
                       onChange={e => apply(() => api.updateStage(s.id, e.target.value ? Number(e.target.value) : null, s.dueDate)).catch(() => {})}>
@@ -205,6 +209,17 @@ function PartCard({ part, masters, users, suppliers, materials, apply, onStagesA
                       <button className="link danger" onClick={() => apply(() => api.deleteStage(s.id)).catch(() => {})}>Remove</button>}
                   </td>
                 </tr>
+                {editingStage === s.id && (
+                  <tr className="detail-row">
+                    <td colSpan={7}>
+                      <StageEditForm stage={s} masters={masters} onCancel={() => setEditingStage(null)}
+                        onSave={async (name, status) => {
+                          await apply(() => api.editStage(s.id, name, status))
+                          setEditingStage(null)
+                        }} />
+                    </td>
+                  </tr>
+                )}
                 {rejecting === s.id && (
                   <tr className="detail-row">
                     <td colSpan={7}>
@@ -704,6 +719,67 @@ function RouteBuilder({ masters, users, onCancel, onSave }: {
         <span className="spacer" />
         <button className="link" onClick={onCancel}>Cancel</button>
         <button className="primary" onClick={save}>Save stages</button>
+      </div>
+    </div>
+  )
+}
+
+/** The PO number of the whole project, typed by the admin. */
+function PoLine({ project, apply }: { project: ProjectDetail; apply: (a: () => Promise<ProjectDetail>) => Promise<void> }) {
+  const [value, setValue] = useState(project.poNumber ?? '')
+  useEffect(() => setValue(project.poNumber ?? ''), [project.poNumber])
+  const changed = value.trim() !== (project.poNumber ?? '')
+  return (
+    <p>
+      <label>PO number{' '}
+        <input value={value} maxLength={60} onChange={e => setValue(e.target.value)} placeholder="not entered" />
+      </label>{' '}
+      {changed && <button className="primary" onClick={() => apply(() => api.setProjectPoNumber(project.id, value.trim() || null)).catch(() => {})}>Save PO number</button>}
+    </p>
+  )
+}
+
+const STATUS_CHOICES: { value: Stage['status']; label: string }[] = [
+  { value: 'NOT_STARTED', label: 'Not started' },
+  { value: 'IN_PROGRESS', label: 'In progress' },
+  { value: 'ON_HOLD', label: 'On hold' },
+  { value: 'DONE', label: 'Done' },
+]
+
+/** Corrects the name and status of a stage. Owner, due date and supplier details have their own controls in the row. */
+function StageEditForm({ stage, masters, onCancel, onSave }: {
+  stage: Stage
+  masters: StageMaster[]
+  onCancel: () => void
+  onSave: (name: string, status: Stage['status']) => Promise<void>
+}) {
+  const [name, setName] = useState(stage.stageName)
+  const [status, setStatus] = useState<Stage['status']>(stage.status)
+  const [saving, setSaving] = useState(false)
+  const save = async () => {
+    if (!name.trim()) return
+    setSaving(true)
+    try { await onSave(name.trim(), status) } catch { /* the page shows the error */ } finally { setSaving(false) }
+  }
+  return (
+    <div className="outsource">
+      <h3>Edit stage {stage.sequenceNo}</h3>
+      <datalist id={`stage-edit-${stage.id}`}>{masters.map(m => <option key={m.id} value={m.name} />)}</datalist>
+      <div className="grid">
+        <label>Stage name
+          <input list={`stage-edit-${stage.id}`} value={name} maxLength={80} onChange={e => setName(e.target.value)} />
+        </label>
+        <label>Status
+          <select value={status} onChange={e => setStatus(e.target.value as Stage['status'])}>
+            {STATUS_CHOICES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="muted small">Owner and due date can be changed in the row. Supplier, quantity, rate and dates are under “Edit” in the Done by column.</p>
+      <div className="builder-actions">
+        <span className="spacer" />
+        <button className="link" onClick={onCancel}>Cancel</button>
+        <button className="primary" disabled={saving || !name.trim()} onClick={save}>{saving ? 'Saving…' : 'Save'}</button>
       </div>
     </div>
   )

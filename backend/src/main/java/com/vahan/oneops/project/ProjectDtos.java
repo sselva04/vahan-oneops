@@ -30,7 +30,19 @@ public final class ProjectDtos {
     public record CreateProject(
             @NotBlank @Size(max = 60) String drawingNo,
             @NotBlank @Size(max = 200) String name,
-            Long customerId) {
+            Long customerId,
+            @Size(max = 60) String poNumber) {
+    }
+
+    /** The PO number of the whole project; empty clears it. */
+    public record SetPoNumber(@Size(max = 60) String poNumber) {
+    }
+
+    public record DeleteProjects(@NotEmpty @Size(max = 500) List<Long> ids) {
+    }
+
+    /** Admin correction of a stage: its name (picked or typed; matched like when adding stages) and its status. */
+    public record EditStage(@NotBlank @Size(max = 80) String stageName, @NotNull StageStatus status) {
     }
 
     public record SetCustomer(@NotNull(message = "Choose a customer") Long customerId) {
@@ -136,12 +148,13 @@ public final class ProjectDtos {
     }
 
     public record ProjectDetailDto(Long id, String drawingNo, String name, Instant createdAt, List<PartDto> parts,
-                                   BigDecimal rawMaterialCost, Long customerId, String customerName) {
+                                   BigDecimal rawMaterialCost, Long customerId, String customerName,
+                                   String poNumber, String orderNumber) {
     }
 
     public record ProjectSummaryDto(Long id, String drawingNo, String name, Instant createdAt,
                                     int partCount, int stageCount, int stagesDone, int stagesUnassigned,
-                                    String customerName) {
+                                    String customerName, String poNumber, String orderNumber) {
     }
 
     /** One row of "My work": a stage allocated to a person, with enough context to show it on its own. */

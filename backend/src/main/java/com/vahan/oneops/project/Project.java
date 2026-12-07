@@ -31,6 +31,14 @@ public class Project {
     @Column(name = "customer_id")
     private Long customerId;
 
+    /** The customer's purchase order number for the whole project, typed in by the admin. */
+    @Column(name = "po_number", length = 60)
+    private String poNumber;
+
+    /** Our own order number, made automatically when the project is created: ORD/001/2026-27. */
+    @Column(name = "order_number", length = 30)
+    private String orderNumber;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -49,5 +57,9 @@ public class Project {
     public Long getCreatedBy() { return createdBy; }
     public Long getCustomerId() { return customerId; }
     public void setCustomerId(Long customerId) { this.customerId = customerId; }
+    public String getPoNumber() { return poNumber; }
+    public void setPoNumber(String poNumber) { this.poNumber = poNumber; }
+    public String getOrderNumber() { return orderNumber; }
+    public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
     public Instant getCreatedAt() { return createdAt; }
 }
