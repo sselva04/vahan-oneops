@@ -94,7 +94,8 @@ public class ProjectService {
             int unassigned = (int) ss.stream().filter(s -> s.getAssigneeId() == null).count();
             return new ProjectSummaryDto(p.getId(), p.getDrawingNo(), p.getName(), p.getCreatedAt(),
                     partCounts.getOrDefault(p.getId(), 0L).intValue(), ss.size(), done, unassigned,
-                    p.getCustomerId() == null ? null : customerNames.get(p.getCustomerId()));
+                    p.getCustomerId() == null ? null : customerNames.get(p.getCustomerId()),
+                    p.getPoNumber(), p.getOrderNumber());
         }).toList();
     }
 
@@ -117,10 +118,38 @@ public class ProjectService {
             throw new ConflictException("A project with drawing number " + drawingNo + " already exists");
         }
         Project project = new Project(drawingNo, r.name().trim(), adminId);
+        project.setPoNumber(blankToNull(r.poNumber()));
+        project.setOrderNumber(nextOrderNumber());
         if (r.customerId() != null) {
             project.setCustomerId(requireActiveCustomer(r.customerId(), null).getId());
         }
         return detail(projects.save(project));
+    }
+
+    /** Sets, changes or clears the PO number of the whole project. */
+    @Transactional
+    public ProjectDetailDto setPoNumber(Long projectId, String poNumber) {
+        Project project = findProject(projectId);
+        project.setPoNumber(blankToNull(poNumber));
+        return detail(project);
+    }
+
+    /**
+     * The next order number of the current financial year (April to March), like ORD/001/2026-27.
+     * The count restarts at 001 each April. A unique index on the column stops two projects getting the same one.
+     */
+    String nextOrderNumber() {
+        String year = OrderNumbers.financialYear(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")));
+        int next = OrderNumbers.next(projects.orderNumbersLike("ORD/%/" + year), year);
+        return OrderNumbers.format(next, year);
+    }
+
+    /** Deletes several projects, with everything attached to each, in one go. */
+    @Transactional
+    public void deleteProjects(List<Long> ids) {
+        for (Long id : new java.util.LinkedHashSet<>(ids)) {
+            deleteProject(id);
+        }
     }
 
     /** Sets (or changes) the project's customer. A customer deactivated since may stay on projects that have it. */
@@ -299,6 +328,20 @@ public class ProjectService {
         return detail(stage.getChildPart().getProject());
     }
 
+    /** Corrects a stage's name and status, for example after a mistake or a stage that was done outside the app. */
+    @Transactional
+    public ProjectDetailDto editStage(Long stageId, Long adminId, ProjectDtos.EditStage r) {
+        PartStage stage = findStage(stageId);
+        String name = r.stageName().trim().replaceAll("\\s+", " ");
+        if (!name.equalsIgnoreCase(stage.getStageMaster().getName())) {
+            stage.setStageMaster(masters.findByNameIgnoreCase(name).orElseGet(() -> masters.save(new StageMaster(name))));
+        }
+        if (r.status() != stage.getStatus()) {
+            stage.setStatusByAdmin(r.status(), adminId);
+        }
+        return detail(stage.getChildPart().getProject());
+    }
+
     @Transactional
     public ProjectDetailDto deleteStage(Long stageId) {
         PartStage stage = findStage(stageId);
@@ -379,7 +422,8 @@ public class ProjectService {
         Long customerId = project.getCustomerId();
         return new ProjectDetailDto(project.getId(), project.getDrawingNo(), project.getName(),
                 project.getCreatedAt(), partDtos, totalCost, customerId,
-                customerId == null ? null : customerNames(new HashSet<>(Set.of(customerId))).get(customerId));
+                customerId == null ? null : customerNames(new HashSet<>(Set.of(customerId))).get(customerId),
+                project.getPoNumber(), project.getOrderNumber());
     }
 
     /**
@@ -441,6 +485,10 @@ public class ProjectService {
         jdbc.update("delete from rm_purchase where child_part_id in (" + idSelect + ")", p);
         jdbc.update("update tool_item set broken_part_id = null where broken_part_id in (" + idSelect + ")", p);
         jdbc.update("delete from child_part where id in (" + idSelect + ")", p);
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.trim().isEmpty() ? null : s.trim();
     }
 
     private Project findProject(Long id) {

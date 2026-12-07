@@ -106,6 +106,7 @@ public class PartStage {
     public Long getId() { return id; }
     public ChildPart getChildPart() { return childPart; }
     public StageMaster getStageMaster() { return stageMaster; }
+    public void setStageMaster(StageMaster stageMaster) { this.stageMaster = stageMaster; }
     public int getSequenceNo() { return sequenceNo; }
     public Long getAssigneeId() { return assigneeId; }
     public void setAssigneeId(Long assigneeId) { this.assigneeId = assigneeId; }
@@ -142,5 +143,32 @@ public class PartStage {
         this.status = StageStatus.DONE;
         this.completedAt = Instant.now();
         this.completedBy = userId;
+    }
+
+    /**
+     * An admin correction of the status. Moving to a status keeps the start/finish times consistent:
+     * not started clears both, in progress clears the finish, done sets the finish if it was not set.
+     */
+    public void setStatusByAdmin(StageStatus newStatus, Long adminId) {
+        if (newStatus == StageStatus.NOT_STARTED) {
+            this.startedAt = null;
+            this.completedAt = null;
+            this.completedBy = null;
+        } else if (newStatus == StageStatus.DONE) {
+            if (this.startedAt == null) {
+                this.startedAt = Instant.now();
+            }
+            if (this.completedAt == null) {
+                this.completedAt = Instant.now();
+                this.completedBy = adminId;
+            }
+        } else {
+            if (this.startedAt == null) {
+                this.startedAt = Instant.now();
+            }
+            this.completedAt = null;
+            this.completedBy = null;
+        }
+        this.status = newStatus;
     }
 }

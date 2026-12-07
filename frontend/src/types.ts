@@ -155,6 +155,8 @@ export interface ProjectDetail {
   rawMaterialCost: number
   customerId: number | null
   customerName: string | null
+  poNumber: string | null
+  orderNumber: string | null
 }
 
 export interface ProjectSummary {
@@ -167,6 +169,8 @@ export interface ProjectSummary {
   stagesDone: number
   stagesUnassigned: number
   customerName: string | null
+  poNumber: string | null
+  orderNumber: string | null
 }
 
 export interface WorkItem {

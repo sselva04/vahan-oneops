@@ -1,5 +1,5 @@
 import type {
-  Customer, ExpenseInput, MonthSummary, RmPurchase, RmPurchaseInput, RmPurchaseList, MachineHourInput, MachineHourList, MachineHourEntry, MachineHourSettings, Tool, ToolInput, ToolResharpen, RejectionInput, RejectionRow, Material, MaterialInput, OutsourceInput, RawMaterialInput, ProjectDetail, ProjectSummary, Role, StageMaster, Supplier, SupplierInput, User, WorkItem,
+  Customer, ExpenseInput, MonthSummary, RmPurchase, RmPurchaseInput, RmPurchaseList, MachineHourInput, MachineHourList, MachineHourEntry, MachineHourSettings, Tool, ToolInput, ToolResharpen, RejectionInput, RejectionRow, Material, MaterialInput, OutsourceInput, RawMaterialInput, ProjectDetail, StageStatus, ProjectSummary, Role, StageMaster, Supplier, SupplierInput, User, WorkItem,
 } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE ?? ''
@@ -87,8 +87,13 @@ export const api = {
 
   projects: () => get<ProjectSummary[]>('/admin/projects'),
   project: (id: number) => get<ProjectDetail>(`/admin/projects/${id}`),
-  createProject: (drawingNo: string, name: string, customerId: number | null) =>
-    post<ProjectDetail>('/admin/projects', { drawingNo, name, customerId }),
+  createProject: (drawingNo: string, name: string, customerId: number | null, poNumber: string | null = null) =>
+    post<ProjectDetail>('/admin/projects', { drawingNo, name, customerId, poNumber }),
+  setProjectPoNumber: (projectId: number, poNumber: string | null) =>
+    put<ProjectDetail>(`/admin/projects/${projectId}/po-number`, { poNumber }),
+  deleteProjects: (ids: number[]) => post<void>('/admin/projects/delete', { ids }),
+  editStage: (stageId: number, stageName: string, status: StageStatus) =>
+    put<ProjectDetail>(`/admin/stages/${stageId}/details`, { stageName, status }),
   setProjectCustomer: (projectId: number, customerId: number) =>
     put<ProjectDetail>(`/admin/projects/${projectId}/customer`, { customerId }),
 

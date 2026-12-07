@@ -67,6 +67,23 @@ public class AdminProjectController {
         return projects.setCustomer(id, request.customerId());
     }
 
+    @PutMapping("/projects/{id}/po-number")
+    public ProjectDetailDto setPoNumber(@PathVariable Long id, @Valid @RequestBody ProjectDtos.SetPoNumber request) {
+        return projects.setPoNumber(id, request.poNumber());
+    }
+
+    @PostMapping("/projects/delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteProjects(@Valid @RequestBody ProjectDtos.DeleteProjects request) {
+        projects.deleteProjects(request.ids());
+    }
+
+    @PutMapping("/stages/{id}/details")
+    public ProjectDetailDto editStage(@PathVariable Long id, @AuthenticationPrincipal AuthUser me,
+                                      @Valid @RequestBody ProjectDtos.EditStage request) {
+        return projects.editStage(id, me.id(), request);
+    }
+
     @DeleteMapping("/projects/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProject(@PathVariable Long id) {
